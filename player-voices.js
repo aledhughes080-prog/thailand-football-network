@@ -54,6 +54,27 @@
         'Yes. But I would definitely explain the advantages and disadvantages, because it’s important that players have at least some idea of where they are going. I think this is really important.',
         'Come with an open mind and be ready to adapt. The football culture, tactics and the way the game is played can be very different from Europe, so don’t expect everything to work the same way. Show respect for the local players, the culture and the country that welcomes you. Support your teammates, share your experience, and understand that you are not here just to make yourself better, but to help everyone around you improve. And one last thing: the memories you create, the people you meet and the experiences you gain along the way are treasures that football will give you long after your career is over.'
       ]
+    },
+    {
+      name: 'Ashley Coffey',
+      dob: '1993-12-01',
+      nationality: 'English',
+      position: 'Centre forward',
+      team: 'BG Pathum United',
+      league: 'Thai League 1',
+      photo: 'assets/ashley-coffey.jpg',
+      photoPosition: 'center 12%',
+      photoCaption: 'Shanghai Jiading Huilong · China',
+      photoAlt: 'Ashley Coffey celebrating in a blue Shanghai Jiading Huilong kit',
+      playedIn: 'China, Jordan, Thailand',
+      previously: 'Al-Hussein (Jordan), Shanghai Jiading Huilong (China), AC Oulu (Finland)',
+      answers: [
+        'The move to Thailand came about quite unexpectedly in the summer of 2026. Before that, I had spent four months playing in Jordan, where we won both the league and the cup, while also competing in the AFC Champions League Two. It was a fantastic experience and gave me valuable exposure to a different style of football and a higher level of competition. After returning from Jordan, my agent got in touch and told me that BG Pathum United were interested in signing me. Everything happened quickly: 10 days later, I was in Bangkok signing my contract!',
+        'Life as a footballer in Asia is quite different from what I was used to in Europe. One of the biggest differences is the daily routine. Because of the heat and humidity, training sessions are usually scheduled for the afternoon or early evening, as it can be extremely difficult to train in the morning or around midday. From a footballing perspective, it has been a challenging but rewarding experience. I picked up a few minor injuries during pre-season, which set me back slightly and meant I missed a large part of the preparation period, so I had to play a bit of catch-up once the season started. However, I feel my overall fitness levels have improved significantly since then, and I’m gradually adapting to both the climate and the intensity of the games. In terms of the football itself, matches in Thailand can be quite structured in the first half, but tend to open up much more after the break, with plenty of transitions and opportunities for both teams. The standard of the league has also impressed me. There really aren’t any easy games, as every team has a lot of quality throughout their squad, both among the Thai players and the foreign players.',
+        'I’m enjoying the experience a lot more now. Initially, I put quite a lot of pressure on myself, and the injuries during pre-season made things frustrating at times, especially when I was trying to settle into a new environment and make a good impression. However, my mindset has shifted since then. I’m now focused on enjoying the experience as much as possible, continuing to work hard and making the most of the opportunity I’ve been given. The biggest highlight so far would probably be meeting some really top lads within the team. We’ve got a fantastic group of players, both on and off the pitch, which has made the transition to life in Thailand so much easier. Having that kind of environment around you makes a huge difference, especially when you’re living and playing football in a completely different country.',
+        'Absolutely, 100%. I think when I eventually finish my career and look back on my time playing in Asia, I’ll probably appreciate the experience even more than I do now. The experiences I’ve had playing in China, Jordan and Thailand have been incredible. Being able to live in different countries, experience new cultures and meet people from all walks of life has been a fantastic part of my journey. It’s given me so much more than just footballing experience. I’d definitely encourage any player who gets the opportunity to play in Asia to take it. It’s a chance to step outside your comfort zone, experience something completely different and create memories that will stay with you long after your playing career is over.',
+        'My advice would simply be to go for it. There is so much to learn from the experience, not just on the pitch but off it as well. The style of football in Asia is quite different from what you might be used to in Europe, so it’s a great opportunity to challenge yourself, step outside your comfort zone and learn to adapt to a different way of playing. Beyond football, living in new countries, experiencing different cultures and meeting people from all over the world is an incredible part of the journey. These experiences help you grow not only as a footballer but also as a person. Go into it with an open mind, embrace the differences and make the most of every opportunity. It’s an experience that can teach you a lot, both professionally and personally.'
+      ]
     }
   ];
 
@@ -160,22 +181,26 @@
   function toggleStory(cardEl, open) {
     const panel = cardEl.querySelector('.voice-panel');
     const photo = cardEl.querySelector('.voice-photo');
-    const start = panel.getBoundingClientRect();
-    if (panel._slide) panel._slide.cancel();
+    const body = cardEl.querySelector('.voice-body');
+    const start = panel.getBoundingClientRect(), startH = cardEl.getBoundingClientRect().height;
+    if (panel._slide) { panel._slide.cancel(); cardEl._slide.cancel(); }
     cardEl.classList.toggle('is-open', open);
     photo.setAttribute('aria-expanded', String(open));
     panel.inert = !open;
-    if (reduceMotion) { update(); return; }
-    const end = panel.getBoundingClientRect();
+    if (reduceMotion) { if (!open) body.scrollTop = 0; update(); return; }
+    const end = panel.getBoundingClientRect(), endH = cardEl.getBoundingClientRect().height;
+    // The card moves between its two fixed sizes while the story slides out.
+    const timing = { duration: open ? 620 : 420, easing: 'cubic-bezier(.25,.8,.25,1)' };
+    cardEl._slide = cardEl.animate([{ height: startH + 'px' }, { height: endH + 'px' }], timing);
     const anim = panel.animate(
       [{ width: start.width + 'px', height: start.height + 'px' }, { width: end.width + 'px', height: end.height + 'px' }],
-      { duration: open ? 620 : 420, easing: 'cubic-bezier(.25,.8,.25,1)' }
+      timing
     );
     panel._slide = anim;
     anim.onfinish = () => {
       panel._slide = null;
       update();
-      if (!open) return;
+      if (!open) { body.scrollTop = 0; return; }
       // Bring the whole opened story into view in the row.
       const tr = track.getBoundingClientRect(), cr = cardEl.getBoundingClientRect();
       if (cr.right > tr.right) track.scrollBy({ left: Math.min(cr.right - tr.right, cr.left - tr.left), behavior: 'smooth' });
@@ -204,7 +229,15 @@
       { duration: open ? 380 : 280, easing: 'cubic-bezier(.25,.8,.25,1)', fill: open ? 'none' : 'forwards' }
     );
     d._slide = anim;
-    anim.onfinish = () => { d._slide = null; if (!open) { d.open = false; anim.cancel(); } };
+    anim.onfinish = () => {
+      d._slide = null;
+      if (!open) { d.open = false; anim.cancel(); return; }
+      // The story has a fixed height and scrolls, so bring the opened answer into view.
+      const scroller = d.closest('.voice-body');
+      const sr = scroller.getBoundingClientRect(), dr = d.getBoundingClientRect();
+      if (dr.bottom > sr.bottom) scroller.scrollBy({ top: Math.min(dr.bottom - sr.bottom + 16, dr.top - sr.top - 8), behavior: 'smooth' });
+      else if (dr.top < sr.top) scroller.scrollBy({ top: dr.top - sr.top - 8, behavior: 'smooth' });
+    };
   }
   root.querySelectorAll('.voice-qa').forEach((qa) => qa.addEventListener('click', (e) => {
     const summary = e.target.closest('summary');
