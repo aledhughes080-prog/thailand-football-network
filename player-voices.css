@@ -60,6 +60,7 @@
 .voice-qa summary:hover{color:var(--gold)}
 .voice-hint{margin:-4px 0 8px 30px;font-size:11px;color:#98aaa0;line-height:1.6}
 .voice-qa blockquote{margin:0 0 16px 30px;padding-left:16px;border-left:2px solid var(--gold);font-family:var(--editorial);font-size:16px;line-height:1.65;color:#e2e8df}
+.voice-qa blockquote p{margin:0 0 .85em}.voice-qa blockquote p:last-child{margin-bottom:0}
 .voice-next{display:flex;align-items:center;padding:34px 36px;flex:0 0 min(380px,100%)}
 .voice-next h3{font-size:30px;font-weight:800;letter-spacing:-.06em;line-height:1.15;margin:10px 0 12px}
 .voice-next h3 em{font-family:var(--editorial);font-weight:400;color:var(--gold);letter-spacing:-.04em}
