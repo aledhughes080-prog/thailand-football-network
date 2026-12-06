@@ -2,7 +2,7 @@
    REALITY CHECK CALL BOOKING — part of the homepage enquiry form
    Adds a "Select a time for your Reality Check call" calendar to the
    form: weekdays only (Monday to Friday), one-hour slots from 1pm to 5pm
-   Thailand time. The chosen slot goes into the hidden #call-slot input,
+   UK time (GMT in winter, BST in summer). The chosen slot goes into the hidden #call-slot input,
    which the form's own submit code saves with the application.
    After a successful submit, the page calls AFNCallBooking.showThanks().
    ============================================================ */
@@ -10,8 +10,8 @@
   'use strict';
 
   const SLOTS = [13, 14, 15, 16];          // start hours: 1pm, 2pm, 3pm, 4pm (each lasts one hour)
-  const TZ_OFFSET = 7;                     // Thailand time (ICT) is UTC+7, no daylight saving
-  const TZ_NAME = 'Thailand time (ICT)';
+  const TZ = 'Europe/London';              // UK time: clocks change for summer (GMT/BST), handled below
+  const TZ_NAME = 'UK time';
 
   const root = document.getElementById('call-booking');
   const input = document.getElementById('call-slot');
@@ -25,9 +25,23 @@
   const slotLabel = (h) => hour12(h).replace(':00', '') + '–' + hour12(h + 1).replace(':00', '');
   const key = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
 
-  // Today's date in Thailand. Calls can be booked from the next weekday onwards.
-  const nowThai = new Date(Date.now() + TZ_OFFSET * 3600e3);
-  const earliest = new Date(Date.UTC(nowThai.getUTCFullYear(), nowThai.getUTCMonth(), nowThai.getUTCDate() + 1));
+  // The date and time in the UK at a given moment, as numbers.
+  const ukFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+  const ukParts = (date) => {
+    const o = {}; ukFmt.formatToParts(date).forEach((x) => { o[x.type] = Number(x.value); });
+    return o;
+  };
+  // The exact moment of a UK date and hour (allows for GMT/BST).
+  const ukMoment = (y, m, d, h) => {
+    const guess = Date.UTC(y, m, d, h);
+    const p = ukParts(new Date(guess));
+    const offset = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - guess;
+    return new Date(guess - offset);
+  };
+
+  // Today's date in the UK. Calls can be booked from the next weekday onwards.
+  const ukNow = ukParts(new Date());
+  const earliest = new Date(Date.UTC(ukNow.year, ukNow.month - 1, ukNow.day + 1));
   while (earliest.getUTCDay() === 0 || earliest.getUTCDay() === 6) earliest.setUTCDate(earliest.getUTCDate() + 1);
   const earliestKey = key(earliest.getUTCFullYear(), earliest.getUTCMonth(), earliest.getUTCDate());
 
@@ -77,11 +91,11 @@
     grid.innerHTML = html;
   }
 
-  // The same slot in the visitor's own time zone, if that is different from Thailand's.
+  // The same slot in the visitor's own time zone, if that is different from the UK's.
   function localHint(p, h) {
-    const start = new Date(Date.UTC(p.y, p.m, p.d, h - TZ_OFFSET));
+    const start = ukMoment(p.y, p.m, p.d, h);
     const end = new Date(start.getTime() + 3600e3);
-    if (-start.getTimezoneOffset() === TZ_OFFSET * 60) return '';
+    if (start.getHours() === h && start.getDate() === p.d) return '';
     const t = (x) => x.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const sameDay = start.getDate() === p.d;
     return ` That’s ${t(start)}–${t(end)} your time${sameDay ? '' : ' on ' + start.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}.`;
