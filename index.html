@@ -170,6 +170,10 @@
      match_footage: value('footage') || null, portfolio_links: value('links') || null,
      goals: [value('call-slot') && 'Requested Reality Check call: ' + value('call-slot'), value('message')].filter(Boolean).join('\n\n') || null
    };
+   // The exact call time, so the database can stop two people booking the same slot.
+   const callSlot = window.AFNCallBooking ? window.AFNCallBooking.slotIso() : '';
+   if (callSlot) application.call_slot = callSlot;
+   let slotTaken = false;
    const signature = JSON.stringify(application);
    const retry = previousAttempt && previousAttempt.signature === signature;
    if (!retry) previousAttempt = {signature, id: crypto.randomUUID(), claim: TFN.code()};
@@ -192,6 +196,7 @@
      });
      if (!response.ok) {
        const issue = await response.json().catch(() => ({}));
+       if (issue.code === '23505' && String(issue.message || '').includes('afn_call_slot_unique')) { slotTaken = true; throw new Error('Call slot taken'); }
        if (!(retry && response.status === 409 && issue.code === '23505')) throw new Error('Submission failed');
      }
      summary.textContent = fields.map(([label, entry]) => label + ': ' + (entry.trim() || 'Not supplied')).join('\n');
@@ -210,8 +215,11 @@
      receiptTitle.focus();
      if (window.AFNCallBooking) window.AFNCallBooking.showThanks(callText);
    } catch {
-     submitError.textContent = 'We couldn’t confirm your submission. Your details are still here. Please try again.';
+     submitError.textContent = slotTaken
+       ? 'Sorry, that call time has just been booked by someone else. Please choose another time and submit again.'
+       : 'We couldn’t confirm your submission. Your details are still here. Please try again.';
      submitError.hidden = false;
+     if (slotTaken && window.AFNCallBooking) window.AFNCallBooking.slotTaken();
    } finally {
      clearTimeout(timeout);
      inFlight = false;

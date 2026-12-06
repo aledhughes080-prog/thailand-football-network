@@ -4,6 +4,10 @@
    form: weekdays only (Monday to Friday), one-hour slots from 1pm to 5pm
    UK time (GMT in winter, BST in summer). The chosen slot goes into the hidden #call-slot input,
    which the form's own submit code saves with the application.
+   Double bookings: times other applicants have booked are read from the
+   database (afn_booked_call_slots) and shown as "Booked"; the database also
+   refuses a second application for the same time (see the SQL in
+   "AFN Supabase changes"), in case two people submit at the same moment.
    After a successful submit, the page calls AFNCallBooking.showThanks().
    ============================================================ */
 (function () {
@@ -49,6 +53,17 @@
   let picked = null;   // { y, m, d }
   let pickedHour = null;
 
+  // Times already booked by other applicants (as milliseconds), read from the
+  // database. dbReady stays false if the database lookup isn't available, in
+  // which case every slot is shown and no exact call time is sent.
+  let booked = new Set();
+  let dbReady = false;
+  const slotMs = (p, h) => ukMoment(p.y, p.m, p.d, h).getTime();
+  const isBooked = (p, h) => booked.has(slotMs(p, h));
+  const dayFull = (y, m, d) => SLOTS.every((h) => isBooked({ y, m, d }, h));
+  const MSG_REQUIRED = 'Please choose a date and time for your Reality Check call.';
+  const MSG_TAKEN = 'Sorry, that time has just been booked by someone else. Please choose another time.';
+
   root.innerHTML = `
     <div class="cb-cal">
       <div class="cb-head">
@@ -65,7 +80,7 @@
       <div class="cb-slots" role="group" aria-label="Choose a time"></div>
       <p class="cb-chosen" aria-live="polite"></p>
     </div>
-    <p class="cb-error" role="alert" hidden>Please choose a date and time for your Reality Check call.</p>`;
+    <p class="cb-error" role="alert" hidden></p>`;
 
   const monthEl = root.querySelector('.cb-month');
   const grid = root.querySelector('.cb-grid');
@@ -84,9 +99,10 @@
     for (let d = 1; d <= days; d++) {
       const wd = new Date(Date.UTC(viewY, viewM, d)).getUTCDay();
       const k = key(viewY, viewM, d);
-      const off = wd === 0 || wd === 6 || k < earliestKey;
+      const full = !(wd === 0 || wd === 6 || k < earliestKey) && dayFull(viewY, viewM, d);
+      const off = wd === 0 || wd === 6 || k < earliestKey || full;
       const on = picked && k === key(picked.y, picked.m, picked.d);
-      html += `<button type="button" class="cb-day${on ? ' is-picked' : ''}" data-d="${d}"${off ? ' disabled' : ''} aria-pressed="${on}" aria-label="${DAYS[wd]} ${d} ${MONTHS[viewM]} ${viewY}${off ? ', not available' : ''}">${d}</button>`;
+      html += `<button type="button" class="cb-day${on ? ' is-picked' : ''}${full ? ' is-full' : ''}" data-d="${d}"${off ? ' disabled' : ''} aria-pressed="${on}" aria-label="${DAYS[wd]} ${d} ${MONTHS[viewM]} ${viewY}${full ? ', fully booked' : off ? ', not available' : ''}"${full ? ' title="Fully booked"' : ''}>${d}</button>`;
     }
     grid.innerHTML = html;
   }
@@ -107,7 +123,9 @@
       chosenEl.textContent = '';
       return;
     }
-    slotsEl.innerHTML = SLOTS.map((h) => `<button type="button" class="cb-slot${h === pickedHour ? ' is-picked' : ''}" data-h="${h}" aria-pressed="${h === pickedHour}">${slotLabel(h)}</button>`).join('');
+    slotsEl.innerHTML = SLOTS.map((h) => isBooked(picked, h)
+      ? `<button type="button" class="cb-slot is-booked" disabled aria-label="${slotLabel(h)}, already booked">${slotLabel(h)}<small>Booked</small></button>`
+      : `<button type="button" class="cb-slot${h === pickedHour ? ' is-picked' : ''}" data-h="${h}" aria-pressed="${h === pickedHour}">${slotLabel(h)}</button>`).join('');
     if (pickedHour == null) { chosenEl.textContent = ''; return; }
     chosenEl.textContent = 'Your call: ' + describe() + '.' + localHint(picked, pickedHour);
   }
@@ -134,12 +152,13 @@
     if (day && !day.disabled) {
       picked = { y: viewY, m: viewM, d: Number(day.dataset.d) };
       renderMonth(); renderSlots(); sync();
-      const first = slotsEl.querySelector('.cb-slot');
+      loadBooked(); // check for any times booked since the page opened
+      const first = slotsEl.querySelector('.cb-slot:not(:disabled)');
       if (first) first.focus({ preventScroll: true });
       return;
     }
     const slot = e.target.closest('.cb-slot');
-    if (slot) { pickedHour = Number(slot.dataset.h); renderSlots(); sync(); slotsEl.querySelector('.is-picked').focus({ preventScroll: true }); }
+    if (slot && !slot.disabled) { pickedHour = Number(slot.dataset.h); renderSlots(); sync(); slotsEl.querySelector('.is-picked').focus({ preventScroll: true }); }
   });
 
   // A call time is required: stop the form submitting until one is chosen.
@@ -149,6 +168,7 @@
     if (!form.checkValidity()) return; // let the browser point out other missing fields first
     e.preventDefault();
     e.stopImmediatePropagation();
+    errorEl.textContent = MSG_REQUIRED;
     errorEl.hidden = false;
     root.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, true);
@@ -160,8 +180,34 @@
     renderMonth(); renderSlots();
   });
 
+  // Ask the database which times are already taken (it returns times only, no names).
+  async function loadBooked() {
+    if (typeof TFN === 'undefined') return false;
+    try {
+      const r = await fetch(TFN.url + '/rest/v1/rpc/afn_booked_call_slots', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', apikey: TFN.key }, body: '{}'
+      });
+      if (!r.ok) throw new Error('lookup failed');
+      const list = await r.json();
+      booked = new Set(list.map((t) => Date.parse(typeof t === 'string' ? t : Object.values(t)[0])));
+      dbReady = true;
+    } catch (err) {
+      dbReady = false;
+      return false;
+    }
+    // If the chosen time has been taken in the meantime, clear it.
+    if (picked && pickedHour != null && isBooked(picked, pickedHour)) {
+      pickedHour = null; sync();
+      errorEl.textContent = MSG_TAKEN; errorEl.hidden = false;
+    }
+    renderMonth(); renderSlots();
+    return true;
+  }
+
   renderMonth();
   renderSlots();
+  if (document.readyState === 'complete') loadBooked(); else window.addEventListener('load', loadBooked);
+  document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', loadBooked));
 
   // Thank-you card shown over the form once the application has been saved.
   function showThanks(callText) {
@@ -190,5 +236,19 @@
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     requestAnimationFrame(() => { wrap.classList.add('is-in'); btn.focus(); });
   }
-  window.AFNCallBooking = { showThanks };
+  window.AFNCallBooking = {
+    showThanks,
+    // The exact start of the chosen call (ISO time), sent with the application so the
+    // database can refuse a second booking of the same slot. Empty if the lookup isn't set up.
+    slotIso: () => (dbReady && picked && pickedHour != null ? new Date(slotMs(picked, pickedHour)).toISOString() : ''),
+    // Called when the database says someone else got the slot first.
+    slotTaken: async () => {
+      if (picked && pickedHour != null) booked.add(slotMs(picked, pickedHour));
+      pickedHour = null; sync();
+      await loadBooked();
+      renderMonth(); renderSlots();
+      errorEl.textContent = MSG_TAKEN; errorEl.hidden = false;
+      root.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  };
 })();
