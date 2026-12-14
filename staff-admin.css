@@ -1,15 +1,14 @@
-/* "Manage staff & players" section on the staff workspace (staff-admin.js).
+/* "Manage staff & players" tab on the staff workspace (staff-admin.js).
    Builds on portal.css (.panel, .button, .field, .notice, .stage, .keybox). */
-.admin{margin-top:1.25rem;padding:0}
-.admin>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:clamp(1rem,2.4vw,1.5rem) clamp(1.25rem,2.8vw,2rem)}
-.admin>summary::-webkit-details-marker{display:none}
-.admin>summary .kicker{display:block;margin:0 0 .3rem}
-.admin>summary strong{font-size:1.35rem}
-.admin-toggle{width:2.2rem;height:2.2rem;border:1px solid #a4afa2;border-radius:3px;position:relative;flex:0 0 auto}
-.admin-toggle::before,.admin-toggle::after{content:'';position:absolute;left:50%;top:50%;width:.8rem;height:2px;background:currentColor;transform:translate(-50%,-50%)}
-.admin-toggle::after{transform:translate(-50%,-50%) rotate(90deg);transition:transform .2s}
-.admin[open] .admin-toggle::after{transform:translate(-50%,-50%) rotate(0)}
-.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;padding:0 clamp(1.25rem,2.8vw,2rem) clamp(1.25rem,2.8vw,2rem);border-top:1px solid var(--line);padding-top:1.25rem}
+/* Tabs at the top of the staff workspace (staff only) */
+.afn-tabs{background:#142219;border-bottom:1px solid #425248}
+.afn-tabs .wrap{display:flex;gap:.4rem;overflow-x:auto}
+.afn-tabs a{display:block;padding:.95rem 1.1rem .85rem;color:#d5dfd3;text-decoration:none;font-weight:700;font-size:.92rem;white-space:nowrap;border-bottom:3px solid transparent}
+.afn-tabs a:hover{color:#fff;background:rgba(255,255,255,.05)}
+.afn-tabs a[aria-current="page"]{color:var(--gold);border-bottom-color:var(--gold)}
+.afn-tabs a:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+#app [hidden]{display:none!important}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;align-items:start}
 .admin-col h2{font-size:1.2rem;margin:0 0 .8rem}
 .admin-col h3{font-size:1rem;margin:1.4rem 0 .5rem}
 .admin-list{list-style:none;margin:0 0 1rem;padding:0;border-top:1px solid var(--line)}
