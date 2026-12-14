@@ -36,9 +36,22 @@
       if (!who) return;
       if (!staffChecked || staffChecked.who !== who) {
         const check = await db.rpc('afn_staff_list');
-        staffChecked = { who, ok: !check.error };
+        const msg = check.error ? String(check.error.message || '') : '';
+        // Not staff, or the database part isn't installed: stay hidden. Anything else: show the problem.
+        const quiet = !check.error || /staff access required|could not find the function|permission denied/i.test(msg);
+        staffChecked = { who, ok: !check.error, problem: quiet ? '' : msg };
       }
-      if (!staffChecked.ok || !needed()) return;
+      if (!needed()) return;
+      if (!staffChecked.ok) {
+        if (staffChecked.problem && !document.getElementById('afn-admin-problem')) {
+          const warn = document.createElement('div');
+          warn.id = 'afn-admin-problem';
+          warn.className = 'notice bad';
+          warn.textContent = 'Manage staff & players couldn’t load: ' + staffChecked.problem;
+          app.querySelector('.workspace').parentElement.appendChild(warn);
+        }
+        return;
+      }
       const host = app.querySelector('.workspace').parentElement;
       const box = document.createElement('details');
       box.id = 'afn-admin';
