@@ -42,7 +42,7 @@
         const check = await db.rpc('afn_staff_list');
         const msg = check.error ? String(check.error.message || '') : '';
         // Not staff, or the database part isn't installed: show nothing. Anything else: show the problem.
-        const quiet = !check.error || /staff access required|could not find the function|permission denied/i.test(msg);
+        const quiet = !check.error || /staff access required|could not find the function/i.test(msg);
         staffChecked = { who, ok: !check.error, problem: quiet ? '' : msg };
       }
       if (!needed()) return;
