@@ -1,0 +1,68 @@
+/* In-depth application questions (intake.js) — matches the enquiry form styles. */
+
+/* "About 15 minutes" + "Have these ready" box */
+.ix-intro{grid-column:1/-1;display:grid;grid-template-columns:190px 1fr;background:#19251c;color:#eef0e8}
+.ix-time{background:#c9a654;color:#19251c;padding:20px 18px;display:flex;flex-direction:column;gap:8px}
+.ix-time strong{font-size:22px;line-height:1.05;letter-spacing:-.04em;font-weight:800}
+.ix-time span{font-size:11.5px;line-height:1.5}
+.ix-ready{padding:18px 20px}
+.ix-ready h4{margin:0 0 10px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#c9a654}
+.ix-ready ul{margin:0;padding-left:17px;font-size:12px;line-height:1.6}
+.ix-ready li{margin-bottom:4px}
+.ix-ready b{color:#fff}
+.ix-save{margin:10px 0 0;font-size:11px;color:#b9c4b6}
+
+/* Numbered section headings */
+.ix-head{grid-column:1/-1;display:flex;gap:14px;align-items:flex-start;border-top:1px solid #d9dcd2;padding-top:20px;margin-top:8px}
+.ix-num{flex:0 0 auto;font-size:28px;font-weight:800;letter-spacing:-.06em;line-height:1;color:#c9a654}
+.ix-head h3{margin:0;font-size:19px;letter-spacing:-.04em;font-weight:800;color:#19251c}
+.ix-head p{margin:3px 0 0;font-size:12px;color:#637266}
+
+/* Groups of new questions sit in the form's two-column grid */
+.ix-set,.ix-if{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:17px;border:0;margin:0;padding:0;min-width:0}
+.ix-if{padding:14px;background:#ece9df}
+.ix-set[hidden],.ix-if[hidden],.ix-head[hidden]{display:none!important}
+
+/* Labels written as spans (questions with chips) look like the form's labels */
+.ix-label{font-weight:800;font-size:10px;letter-spacing:.075em;text-transform:uppercase;color:#44584a}
+.ix-label em{font-style:normal;font-weight:600;text-transform:none;letter-spacing:0;color:#7a857a;margin-left:4px}
+.ix-help,.ix-age{font-size:11px;color:#637266}
+.ix-age{font-weight:700;color:#19251c}
+
+/* Choice chips (radio / checkbox) */
+.ix-choices{display:flex;flex-wrap:wrap;gap:7px}
+.field .ix-chip{position:relative;display:inline-flex;text-transform:none;letter-spacing:normal;font-weight:500;font-size:12px;color:#19251c;cursor:pointer}
+.field .ix-chip input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;margin:0}
+.ix-chip span{display:inline-block;padding:10px 13px;background:#fff;border:1px solid #c9d0c6;transition:background .15s,border-color .15s,color .15s}
+.ix-chip span b{font-weight:800;margin-right:3px}
+.ix-chip:hover span{border-color:#19251c}
+.ix-chip input:checked+span{background:#19251c;border-color:#19251c;color:#fff}
+.ix-chip input:checked+span b{color:#c9a654}
+.ix-chip input:focus-visible+span{outline:2px solid #c9a654;outline-offset:2px}
+
+/* Tick boxes ("I have no significant injury history") */
+.field .ix-tick{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:normal;font-weight:500;font-size:12px;color:#19251c;cursor:pointer;margin-top:4px}
+.field .ix-tick input{width:16px;height:16px;min-height:0;padding:0;margin:0;accent-color:#19251c}
+
+/* Footage box with steps */
+.ix-box{background:#fff;border:1px solid #e0e1d8;padding:16px}
+.ix-steps{margin:0;padding-left:18px;font-size:11.5px;line-height:1.6;color:#44584a}
+.ix-trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.ix-trio label,.ix-row-grid label{display:flex;flex-direction:column;gap:6px;font-size:9px!important}
+
+/* Repeatable rows: previous clubs, injuries */
+.ix-rows{display:flex;flex-direction:column;gap:10px}
+.ix-row{background:#fff;border:1px solid #e0e1d8;padding:12px 14px 14px}
+.ix-row-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ix-row-head strong{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#19251c}
+.ix-remove{background:none;border:0;font-size:20px;line-height:1;color:#892e26;padding:2px 6px}
+.ix-row-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ix-row-grid .ix-wide{grid-column:1/-1}
+.ix-row-grid input,.ix-row-grid select,.ix-trio input{min-height:40px!important;padding:10px 11px!important;font-size:12px!important;font-weight:400;letter-spacing:normal;text-transform:none}
+.ix-add{align-self:flex-start;background:none;border:1px dashed #8b968a;color:#19251c;padding:10px 14px;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.ix-add:hover{border-style:solid;border-color:#19251c}
+
+@media(max-width:700px){
+  .ix-intro{grid-template-columns:1fr}
+  .ix-set,.ix-if,.ix-trio,.ix-row-grid{grid-template-columns:1fr}
+}
