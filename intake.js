@@ -287,6 +287,51 @@
     });
   });
 
+  // ---------- clear warnings for unanswered questions ----------
+  // The browser blocks the submit; this also marks each unanswered question in red with
+  // its message, and shows a count next to the submit button (Safari's own pop-up can be
+  // easy to miss, or not appear at all on the button-style questions).
+  const summary = h('<p class="ix-summary" role="alert" hidden></p>');
+  const actions = form.querySelector('.form-actions');
+  if (actions) actions.parentNode.insertBefore(summary, actions);
+  const qOf = (el) => el.closest('.ix-row') || el.closest('.field');
+  function mark(q, msg) {
+    if (!q) return;
+    q.classList.add('ix-missing');
+    let m = q.querySelector(':scope > .ix-err');
+    if (!m) { m = document.createElement('small'); m.className = 'ix-err'; q.appendChild(m); }
+    m.textContent = msg || 'Please answer this question.';
+  }
+  function unmarkIfDone(q) {
+    if (!q || !q.classList.contains('ix-missing')) return;
+    const bad = [...q.querySelectorAll('input,select,textarea')].some((el) => !el.disabled && !el.checkValidity());
+    if (bad) return;
+    q.classList.remove('ix-missing');
+    const m = q.querySelector(':scope > .ix-err'); if (m) m.remove();
+    updateSummary();
+  }
+  function updateSummary() {
+    const n = form.querySelectorAll('.ix-missing').length;
+    summary.hidden = !n;
+    summary.textContent = n ? (n === 1 ? '1 question still needs an answer' : n + ' questions still need an answer') + ' (marked in red above) before you can submit.' : '';
+  }
+  let sumTimer = null;
+  form.addEventListener('invalid', (e) => { mark(qOf(e.target), e.target.validationMessage); clearTimeout(sumTimer); sumTimer = setTimeout(updateSummary, 0); }, true);
+  form.addEventListener('submit', () => { setTimeout(updateSummary, 0); }, true);
+  const recheck = (e) => {
+    // positions / injuries are checked as a group, so re-run those rules first
+    if (e.target.name === 'x-pos') checkPositions();
+    if (e.target === noInj || e.target.closest('#ix-injuries')) checkInjuries();
+    unmarkIfDone(qOf(e.target));
+    if (e.target === noInj) unmarkIfDone(qOf(noInj));
+  };
+  form.addEventListener('input', recheck);
+  form.addEventListener('change', recheck);
+  form.addEventListener('click', (e) => { if (e.target.closest('.ix-add')) setTimeout(() => { checkInjuries(); unmarkIfDone(qOf(noInj)); }, 0); });
+  // Questions that get hidden (e.g. switching to General Enquiry) shouldn't stay red
+  sel.addEventListener('change', () => { form.querySelectorAll('.ix-missing').forEach((q) => { if (q.closest('[hidden]')) { q.classList.remove('ix-missing'); const m = q.querySelector(':scope > .ix-err'); if (m) m.remove(); } }); updateSummary(); });
+  form.addEventListener('reset', () => { form.querySelectorAll('.ix-missing').forEach((q) => q.classList.remove('ix-missing')); form.querySelectorAll('.ix-err').forEach((m) => m.remove()); summary.hidden = true; });
+
   restoreDraft();
   applyPathway();
 
