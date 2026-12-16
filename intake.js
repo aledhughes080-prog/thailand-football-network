@@ -25,6 +25,11 @@
   const fieldOf = (id) => { const el = document.getElementById(id); return el && el.closest('.field'); };
 
   const PLAYER_PATHWAYS = ['Reality Check', 'Club-Ready Sprint', 'Pro Pathway'];
+  const val = (name) => { const el = form.querySelector(`[name="${name}"]`); return el && !el.disabled ? el.value.trim() : ''; };
+  const pick = (name) => { const el = form.querySelector(`[name="${name}"]:checked`); return el && !el.disabled ? el.value : ''; };
+  const picks = (name) => [...form.querySelectorAll(`[name="${name}"]:checked`)].filter((el) => !el.disabled).map((el) => el.value);
+  const isPlayer = () => PLAYER_PATHWAYS.includes(sel.value);
+
   const POSITIONS = [['GK', 'Goalkeeper'], ['RB', 'Right back'], ['CB', 'Centre back'], ['LB', 'Left back'], ['RWB', 'Right wing-back'], ['LWB', 'Left wing-back'], ['DM', 'Defensive mid'], ['CM', 'Central mid'], ['AM', 'Attacking mid'], ['RW', 'Right winger'], ['LW', 'Left winger'], ['ST', 'Striker']];
   const AGE_GROUPS = ['U15', 'U16', 'U17', 'U18', 'U19', 'U20', 'U21', 'U23', 'Senior'];
   const LEVELS = [['Thai League 1', 'T1', 'Thai League 1'], ['Thai League 2', 'T2', 'Thai League 2'], ['Thai League 3', 'T3', 'Thai League 3'], ['Semi-pro / amateur', '', 'Semi-pro / amateur'], ['Open — advise me', '', 'Open — advise me']];
@@ -71,6 +76,20 @@
       <div class="field full ix-q"><span class="ix-label">Preferred position(s) * <em>select all that apply</em></span>
         <div class="ix-choices ix-pos" id="ix-pos">
           ${POSITIONS.map(([a, n]) => `<label class="ix-chip"><input type="checkbox" name="x-pos" value="${a}"><span><b>${a}</b> ${n}</span></label>`).join('')}
+        </div></div>
+    </fieldset>`);
+
+  const photoField = h(`
+    <fieldset class="ix-set ix-player">
+      <div class="field full ix-photo-field"><span class="ix-label">Player profile photo * <em>a clear, recent photo of your face, like a passport or squad photo</em></span>
+        <div class="ix-photo">
+          <div class="ix-photo-frame" id="ix-photo-frame" aria-hidden="true"><span>No photo yet</span></div>
+          <div class="ix-photo-side">
+            <label class="ix-photo-btn" for="ix-photo-file">Choose a photo</label>
+            <input type="file" id="ix-photo-file" accept="image/*" class="ix-photo-input" required>
+            <button type="button" class="ix-photo-remove" id="ix-photo-remove" hidden>Remove photo</button>
+            <small class="ix-help" id="ix-photo-note">JPG, PNG or a phone photo. It's resized to a small profile picture.</small>
+          </div>
         </div></div>
     </fieldset>`);
 
@@ -137,7 +156,7 @@
     intro,
     heading('01', 'About you', 'The basics our coaches need to place you.'),
     fieldOf('name'), fieldOf('email'), form.querySelector('.pp-source'), form.querySelector('.pp-field'),
-    aboutExtra, fieldOf('residence'), fieldOf('position'),
+    photoField, aboutExtra, fieldOf('residence'), fieldOf('position'),
     heading('02', 'Playing history', 'Where you play now, where you\'ve played, and at what level.'),
     fieldOf('experience'), clubExtra, fieldOf('level'), historyExtra,
     heading('03', 'Injury history', 'A complete, honest record. Clubs will ask, and medicals will find out.', true),
@@ -222,18 +241,34 @@
   }
 
   // Player-only questions are hidden (and not required) for coaching/other roles and general enquiries.
+  // Players pick positions from the buttons, so the free-text "Playing position / professional
+  // role" box is only shown for coaching / other roles and general enquiries. For players it is
+  // filled in from their chosen positions (staff still see it as "Position or role").
+  const roleField = fieldOf('position'), roleInput = document.getElementById('position');
+  const NAMES = Object.fromEntries(POSITIONS);
+  function syncRole() {
+    if (!PLAYER_PATHWAYS.includes(sel.value) || !roleInput) return;
+    roleInput.value = picks('x-pos').map((a) => NAMES[a] || a).join(', ').slice(0, 160);
+  }
   function applyPathway() {
     const player = PLAYER_PATHWAYS.includes(sel.value);
+    if (roleField) {
+      if (player && !roleField.hidden) roleInput.value = '';
+      if (!player && roleField.hidden) roleInput.value = '';
+      roleField.hidden = player;
+      syncRole();
+    }
     form.querySelectorAll('.ix-player').forEach((el) => {
       el.hidden = !player;
       if (el.tagName === 'FIELDSET') el.disabled = !player;
     });
     checkConditions(); checkPositions(); checkInjuries();
+    photoInput.required = player && !photoData;
   }
 
   form.addEventListener('change', (e) => {
     if (e.target.id === 'ix-dob') showAge();
-    if (e.target.name === 'x-pos') checkPositions();
+    if (e.target.name === 'x-pos') { checkPositions(); syncRole(); }
     if (e.target === noInj) checkInjuries();
     checkConditions();
     saveDraft();
@@ -243,6 +278,64 @@
   const overlay = document.getElementById('overlay');
   if (overlay) new MutationObserver(applyPathway).observe(overlay, { attributes: true, attributeFilter: ['class'] });
 
+  // ---------- profile photo: resized here to a small JPEG (max 480px) ----------
+  const photoInput = document.getElementById('ix-photo-file');
+  const photoFrame = document.getElementById('ix-photo-frame');
+  const photoRemove = document.getElementById('ix-photo-remove');
+  const photoNote = document.getElementById('ix-photo-note');
+  const PHOTO_HELP = photoNote.textContent;
+  let photoData = '';
+  function showPhoto(data) {
+    photoData = data || '';
+    photoFrame.innerHTML = photoData ? '<img alt="">' : '<span>No photo yet</span>';
+    if (photoData) photoFrame.querySelector('img').src = photoData;
+    photoRemove.hidden = !photoData;
+    photoInput.required = !photoData && !photoInput.disabled;
+    photoInput.setCustomValidity(photoData ? '' : 'Please add a profile photo.');
+    document.querySelector('label[for="ix-photo-file"]').textContent = photoData ? 'Change photo' : 'Choose a photo';
+  }
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+      img.src = url;
+    });
+  }
+  async function shrink(file) {
+    const img = await loadImage(file);
+    const max = 480, scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); // transparent PNGs get a white background
+    g.drawImage(img, 0, 0, c.width, c.height);
+    for (const q of [0.82, 0.7, 0.55, 0.4]) {
+      const out = c.toDataURL('image/jpeg', q);
+      if (out.length <= 190000) return out;
+    }
+    throw new Error('too big');
+  }
+  photoInput.addEventListener('change', async () => {
+    const file = photoInput.files && photoInput.files[0];
+    if (!file) return;
+    photoNote.textContent = 'Preparing your photo…';
+    try {
+      if (file.size > 25 * 1024 * 1024) throw new Error('too big');
+      showPhoto(await shrink(file));
+      photoNote.textContent = PHOTO_HELP;
+      unmarkIfDone(qOf(photoInput));
+    } catch (err) {
+      photoNote.textContent = 'That file couldn’t be used. Please choose a JPG or PNG photo.';
+    }
+    photoInput.value = ''; // the resized copy is kept; the original file isn't sent
+    photoInput.required = !photoData && !photoInput.disabled;
+    saveDraft();
+  });
+  photoRemove.addEventListener('click', () => { showPhoto(''); saveDraft(); });
+  showPhoto('');
+
   // ---------- save as you go (this device only) ----------
   let restoring = false, saveTimer = null;
   function saveDraft() {
@@ -251,12 +344,12 @@
     saveTimer = setTimeout(() => {
       const values = {};
       form.querySelectorAll('input,textarea,select').forEach((el) => {
-        if (!el.name || el.type === 'hidden' || el.name === 'Interested in' || el.name === 'pp-choice') return;
+        if (!el.name || el.type === 'hidden' || el.type === 'file' || el.name === 'Interested in' || el.name === 'pp-choice') return;
         if (el.type === 'radio') { if (el.checked) values[el.name] = el.value; }
         else if (el.type === 'checkbox') { (values[el.name] = values[el.name] || []); if (el.checked) values[el.name].push(el.value); }
         else values[el.name] = el.value;
       });
-      try { localStorage.setItem(DRAFT, JSON.stringify({ values, clubs: rowsOf('club'), injuries: rowsOf('injury'), saved: Date.now() })); } catch (err) { /* storage full or blocked: ignore */ }
+      try { localStorage.setItem(DRAFT, JSON.stringify({ values, clubs: rowsOf('club'), injuries: rowsOf('injury'), photo: photoData, saved: Date.now() })); } catch (err) { /* storage full or blocked: ignore */ }
     }, 300);
   }
   function restoreDraft() {
@@ -274,6 +367,7 @@
     (d.clubs || []).forEach((r) => addRow('club', r));
     (d.injuries || []).forEach((r) => addRow('injury', r));
     restoring = false;
+    if (d.photo) showPhoto(d.photo);
     showAge();
   }
 
@@ -282,6 +376,7 @@
     try { localStorage.removeItem(DRAFT); } catch (err) { /* ignore */ }
     setTimeout(() => {
       ROWS.club.box.innerHTML = ''; ROWS.injury.box.innerHTML = '';
+      showPhoto('');
       document.getElementById('ix-age').textContent = '';
       applyPathway();
     });
@@ -336,10 +431,6 @@
   applyPathway();
 
   // ---------- what the page saves ----------
-  const val = (name) => { const el = form.querySelector(`[name="${name}"]`); return el && !el.disabled ? el.value.trim() : ''; };
-  const pick = (name) => { const el = form.querySelector(`[name="${name}"]:checked`); return el && !el.disabled ? el.value : ''; };
-  const picks = (name) => [...form.querySelectorAll(`[name="${name}"]:checked`)].filter((el) => !el.disabled).map((el) => el.value);
-  const isPlayer = () => PLAYER_PATHWAYS.includes(sel.value);
 
   function details() {
     if (!isPlayer()) return null;
@@ -383,6 +474,7 @@
     if (!d) return '';
     const L = [];
     const add = (k, v) => { if (v != null && v !== '' && !(Array.isArray(v) && !v.length)) L.push(k + ': ' + (Array.isArray(v) ? v.join(', ') : v)); };
+    add('Profile photo', photoData ? 'Added' : '');
     add('Date of birth', d.date_of_birth); add('Nationality', d.nationality); add('WhatsApp / phone', d.phone);
     add('Preferred positions', d.positions); add('Preferred foot', d.preferred_foot);
     add('Current club country', d.current_club.country); add('Current club league', d.current_club.league); add('Joined current club', d.current_club.joined);
@@ -401,5 +493,7 @@
     return L.join('\n');
   }
 
-  window.AFNIntake = { details, links, summaryText };
+  // The resized photo (players only), saved in the application's "photo" field.
+  const photo = () => (isPlayer() && photoData ? photoData : '');
+  window.AFNIntake = { details, links, summaryText, photo };
 })();

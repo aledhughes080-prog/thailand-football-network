@@ -41,7 +41,7 @@
 <link rel="stylesheet" href="player-voices.css">
   <link rel="stylesheet" href="call-booking.css">
   <link rel="stylesheet" href="programme-picker.css">
-  <link rel="stylesheet" href="intake.css?v=3"></head>
+  <link rel="stylesheet" href="intake.css?v=4"></head>
 <body id="home">
   <div class="account-bar">
    <div class="container account-bar-inner">
@@ -120,7 +120,7 @@
 <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-hidden="true"><div class="modal" id="modal"><button class="close" type="button" id="close" aria-label="Close application form">×</button><div id="form-panel"><div class="section-eyeline">TELL US YOUR STORY</div><h2 id="modal-title">Start with an <em class="serif">honest assessment.</em></h2><p>Tell us about your football experience and what you’re looking for in Thailand. You can apply as a guest or <a href="player.html" style="text-decoration:underline">sign in to your player account</a>. We’ll store your application privately and use the details you share to review your enquiry and contact you.</p><form id="appform"><div class="formgrid"><div class="field"><label for="name">Full name *</label><input id="name" maxlength="120" name="Full name" autocomplete="name" placeholder="Your full name" required></div><div class="field"><label for="email">Email address *</label><input type="email" id="email" maxlength="254" name="Email" autocomplete="email" placeholder="you@example.com" required></div><div class="field pp-source"><label for="pathway">What are you enquiring about? *</label><select id="pathway" name="Interested in" required><option value="Reality Check">Thailand Reality Check</option><option value="Club-Ready Sprint">Club-Ready Sprint</option><option value="Pro Pathway">Thailand Pro Pathway</option><option value="Other Football Role">Coaching / analysis / other football role</option><option value="General Enquiry">General enquiry</option></select></div><div class="field pp-field"><label id="pp-label">Choose your programme *</label><div id="programme-picker"></div></div><div class="field"><label for="residence">Current country</label><input id="residence" maxlength="120" name="Current country" placeholder="e.g. United Kingdom"></div><div class="field"><label for="position">Playing position / professional role</label><input id="position" maxlength="160" name="Position / role" placeholder="e.g. Right winger / coach"></div><div class="field"><label for="experience">Current / most recent club</label><input id="experience" maxlength="160" name="Current / latest club" placeholder="Club and division"></div><div class="field"><label for="level">Highest playing level</label><select id="level" name="Highest level"><option value="Not provided">Select your level</option><option>Full-time professional</option><option>Semi-professional</option><option>Senior amateur</option><option>Elite academy / U21 / university</option><option>Other / not applicable</option></select></div><div class="field"><label for="footage">Recent match footage available?</label><select id="footage" name="Match footage"><option>Not sure / not applicable</option><option>Yes — full matches</option><option>Yes — highlights only</option><option>No</option></select></div><div class="field"><label for="links">Player CV / video / LinkedIn links</label><input type="text" id="links" maxlength="2000" name="Portfolio links" placeholder="Links to your footage, profile or CV"></div><div class="field full"><label for="message">Why Thailand? What are your goals?</label><textarea id="message" maxlength="3800" name="Goals" rows="4" placeholder="Tell us a little about your experience, ambitions and preferred timeline"></textarea></div><div class="field cb-field"><label id="call-label">Select a time for your Reality Check call *</label><p class="cb-intro">Choose a weekday and a one-hour slot between 1pm and 5pm (UK time). We’ll confirm the call by email.</p><input type="hidden" id="call-slot" name="Reality Check call"><div id="call-booking" role="group" aria-labelledby="call-label"></div></div></div><p id="submit-error" role="alert" hidden style="color:#892e26"></p><div class="form-actions"><button id="send-application" class="btn ink" type="submit"><span id="submit-label">SUBMIT MY APPLICATION</span> <span class="arrow">↗</span></button><span style="font-size:10px;color:#637266">* Required fields</span></div></form></div><div id="success" class="success"><div class="section-eyeline">APPLICATION RECEIVED</div><h2 id="receipt-title" tabindex="-1">We’ve received <em class="serif">your application.</em></h2><p>The AFN team will review your playing background and contact you about the next step. You can copy a summary for your records.</p><div id="tracking-box" hidden><p><strong>Save your private application code.</strong> Use it to add this application to your player account.</p><code id="tracking-code" style="display:block;overflow-wrap:anywhere;user-select:all;padding:12px;background:#ede9df"></code></div><p><a class="btn outline" id="open-player" href="player.html">Open player area</a></p><pre id="summary"></pre><button class="btn ink" id="copy" type="button">COPY APPLICATION</button><button class="btn outline" id="done" type="button">DONE</button></div></div></div>
 <script src="programme-picker.js"></script>
 <script src="call-booking.js"></script>
-<script src="intake.js?v=3"></script>
+<script src="intake.js?v=5"></script>
 <script src="vendor/supabase-2.49.8.js"></script><script src="connection.js"></script>
 <script>
 (function(){
@@ -180,6 +180,8 @@
    if (keyLinks) application.portfolio_links = [keyLinks, value('links') && 'Other links: ' + value('links')].filter(Boolean).join('\n').slice(0, 2000);
    const details = intake ? intake.details() : null;
    if (details) application.details = details;
+   const photo = intake && intake.photo ? intake.photo() : '';
+   if (photo) application.photo = photo;
    // The exact call time, so the database can stop two people booking the same slot.
    const callSlot = window.AFNCallBooking ? window.AFNCallBooking.slotIso() : '';
    if (callSlot) application.call_slot = callSlot;
@@ -207,15 +209,19 @@
        body: JSON.stringify({id: previousAttempt.id, ...record, claim_digest: claimDigest}), signal: controller.signal
      });
      let response = await send(application);
-     // If the database doesn't have the "details" field yet, still save the application,
-     // with the in-depth answers added to the goals text instead.
-     if (!response.ok && application.details) {
+     // If the database doesn't have the "photo" or "details" field yet, still save the
+     // application: without the photo, and with the in-depth answers added to the goals text.
+     let record = application;
+     for (let tries = 0; tries < 2 && !response.ok && (record.photo || record.details); tries++) {
        const issue = await response.clone().json().catch(() => ({}));
-       if (/details/.test(String(issue.message || '')) && /column|schema/i.test(String(issue.message || ''))) {
-         const { details: _unused, ...rest } = application;
-         rest.goals = [application.goals, extraSummary && 'In-depth answers:\n' + extraSummary].filter(Boolean).join('\n\n').slice(0, 4000) || null;
-         response = await send(rest);
-       }
+       const msg = String(issue.message || '');
+       if (!/column|schema/i.test(msg)) break;
+       const { photo: _p, details: _d, ...rest } = record;
+       if (/photo/.test(msg)) { if (record.details) rest.details = record.details; }
+       else if (/details/.test(msg)) { if (record.photo) rest.photo = record.photo; rest.goals = [application.goals, extraSummary && 'In-depth answers:\n' + extraSummary].filter(Boolean).join('\n\n').slice(0, 4000) || null; }
+       else break;
+       record = rest;
+       response = await send(record);
      }
      if (!response.ok) {
        const issue = await response.json().catch(() => ({}));

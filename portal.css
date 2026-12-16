@@ -17,3 +17,4 @@
  .account-crest img {width:100%;height:auto;}
  .bar nav a {padding-block:.35rem;}
 }
+.player-photo{margin:1rem 0 .5rem;display:flex;align-items:flex-end;gap:1rem}.player-photo img{width:150px;height:180px;object-fit:cover;border:1px solid var(--line);border-radius:3px;background:#eef0e8}.player-photo figcaption{font-size:.85rem}
